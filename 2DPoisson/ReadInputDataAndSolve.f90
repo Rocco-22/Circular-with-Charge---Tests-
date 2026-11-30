@@ -88,8 +88,8 @@
        DO ix= LBOUND(Data% Factor, DIM= 2)+1, UBOUND(Data% Factor, DIM= 2)-1
           IF (dsoEpsA(3,ix,iy) < 1e-5) THEN
              Data% Variable(ix,iy)= .FALSE.
-             x= xPosition(ix) - Data% dx(ix) / 2
-             y= yPosition(iy) - Data% dy(iy) / 2
+             x= xPosition(ix) 
+             y= yPosition(iy) 
              CALL SpecifyPhiAtxy( x, y, PhiAtxy )
              Data% Phi(ix,iy)= PhiAtxy
           ELSE

@@ -16,7 +16,7 @@ def ReadPhi(PhiData):
     Phi = np.array([float(x.split()[0]) for x in L[ip:ip+(Nx+1)*(Ny+1)]]).reshape(Ny+1,Nx+1)
     return X,Y,Phi
 
-def read_gitterfuellung(grid_file, eps_file):
+def ReadGrid(grid_file, eps_file):
     """
     Port of MakeMaterial. Returns (Xp, Yp, Metal): grid planes X[0..nx+1],
     Y[0..ny+1] and Metal[j,i] (cells 0..nx, 0..ny) of the plane iz = nz/2.
@@ -47,7 +47,7 @@ def read_gitterfuellung(grid_file, eps_file):
         epsr[int(t[0])] = float(t[1])
     return Xp, Yp, epsr[Mat] > 1e10
 
-def node_masks(M):
+def NodeMasks(M):
     Mp = np.pad(M, ((1, 0), (1, 0)))
     fixed = Mp[1:, 1:] | Mp[1:, :-1] | Mp[:-1, :-1] | Mp[:-1, 1:]
     fixed[:, -1] = True

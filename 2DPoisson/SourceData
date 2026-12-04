@@ -1,0 +1,2 @@
+ 0.0 0.0   # xs, ys: Position of the source (line charge)
+ 0 0       # nxs, nys: Order of the derivative of the BC w.r.t. xs, ys (nxs+nys <= 2)

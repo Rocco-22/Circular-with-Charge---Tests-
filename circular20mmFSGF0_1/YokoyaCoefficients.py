@@ -2,6 +2,18 @@ import numpy as np
 import matplotlib.pyplot as plt
 import scipy as sp
 
+
+_c2pi=1/(2*np.pi)
+
+def FSGF_polar(theta, r, rs):
+    return  _c2pi*np.log(np.sqrt(r**2 + np.hypot(rs[1], rs[0])**2-2*r*np.hypot(rs[1], rs[0])*np.cos(theta-np.arctan2(rs[1], rs[0]))))
+
+def FSGF(X,Y,rs):
+    return _c2pi*np.log(np.sqrt((X-rs[0])**2 + (Y-rs[1])**2))
+
+def dG(X,Y,rs):
+    return _c2pi/((X-rs[0])**2 + (Y-rs[1])**2)*np.array([X-rs[0],Y-rs[1]])
+
 def ReadPhi(PhiData):
     L = open(PhiData).read().splitlines()
     
@@ -103,10 +115,10 @@ def WallLoops(Metal):
         for i in range(nx):
             if Metal[j, i]:
                 continue
-            if metal(i+1, j): add((i+1, j),   (i+1, j+1))   # metal east: go north
-            if metal(i, j+1): add((i+1, j+1), (i,   j+1))   # metal north: go west
-            if metal(i-1, j): add((i,   j+1), (i,   j))     # metal west: go south
-            if metal(i, j-1): add((i,   j),   (i+1, j))     # metal south: go east
+            if metal(i+1, j): add((j,i+1),  (j+1,i+1))   # metal east: go north
+            if metal(i, j+1): add((j+1,i+1),(j+1,i))   # metal north: go west
+            if metal(i-1, j): add((j+1,i),  (j,i))     # metal west: go south
+            if metal(i, j-1): add((j,i),    (j,i+1))     # metal south: go east
     loops, seen = [], set()
     for start in list(nxt):
         if start in seen:
@@ -118,3 +130,14 @@ def WallLoops(Metal):
             a = nxt[a]
         loops.append(np.array(loop))
     return loops
+
+def node_flux(Phi, g, var, i, j):
+    """Flux of G = g + Phi through wall vertex (i, j): the sum of G over its variable neighbours."""
+    ny, nx = var.shape
+    q = 0.0
+    for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        ii, jj = i + di, j + dj
+        if 0 <= ii < nx and 0 <= jj < ny and var[jj, ii]:
+            q += g[jj, ii] + Phi[jj, ii]
+    return q
+

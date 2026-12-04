@@ -2,6 +2,18 @@ import numpy as np
 import matplotlib.pyplot as plt
 import scipy as sp
 
+
+_c2pi=1/(2*np.pi)
+
+def FSGF_polar(theta, r, rs):
+    return  _c2pi*np.log(np.sqrt(r**2 + np.hypot(rs[1], rs[0])**2-2*r*np.hypot(rs[1], rs[0])*np.cos(theta-np.arctan2(rs[1], rs[0]))))
+
+def FSGF(X,Y,rs):
+    return _c2pi*np.log(np.sqrt((X-rs[0])**2 + (Y-rs[1])**2))
+
+def dG(X,Y,rs):
+    return _c2pi/((X-rs[0])**2 + (Y-rs[1])**2)*np.array([X-rs[0],Y-rs[1]])
+
 def ReadPhi(PhiData):
     L = open(PhiData).read().splitlines()
     
@@ -56,7 +68,12 @@ def NodeMasks(M):
     deep = fixed & Fp[1:-1, 2:] & Fp[1:-1, :-2] & Fp[2:, 1:-1] & Fp[:-2, 1:-1]
     deep[:, -1] = True
     deep[-1, :] = True
-    return fixed, deep
+
+    p = np.pad(deep,1,constant_values=False)
+    near = np.zeros_like(deep, dtype=bool)
+    near = (p[2:, 1:-1] | p[:-2, 1:-1] | p[1:-1, 2:] | p[1:-1, :-2] |    
+            p[2:, 2:]   | p[2:, :-2]   | p[:-2, 2:]  | p[:-2, :-2]) & ~deep
+    return fixed, deep, near 
 
 def _diff(P, dp, h, axis):
     lo = np.zeros_like(dp)
@@ -75,7 +92,52 @@ def _diff(P, dp, h, axis):
     d[dp] = 0.0
     return d
  
- 
 def gradient(Phi, deep, h):
+    
     """One-sided/central differences that never use a deep-metal node."""
     return _diff(Phi, deep, h, 1), _diff(Phi, deep, h, 0)     # dPhi/dx, dPhi/dy
+
+def WallLoops(Metal):
+    """
+    Closed wall polygons of the vacuum region, as lists of node indices (i,j).
+    Every loop is traversed with the vacuum on the LEFT: the outer wall runs
+    counter-clockwise, holes clockwise.
+    """
+    ny, nx = Metal.shape
+    nxt = {}
+    def add(a, b):
+        if a in nxt:
+            raise ValueError(f"pinch point at node {a}: two wall edges leave it")
+        nxt[a] = b
+    def metal(i, j):
+        return 0 <= i < nx and 0 <= j < ny and Metal[j, i]
+    for j in range(ny):
+        for i in range(nx):
+            if Metal[j, i]:
+                continue
+            if metal(i+1, j): add((j,i+1),  (j+1,i+1))   # metal east: go north
+            if metal(i, j+1): add((j+1,i+1),(j+1,i))   # metal north: go west
+            if metal(i-1, j): add((j+1,i),  (j,i))     # metal west: go south
+            if metal(i, j-1): add((j,i),    (j,i+1))     # metal south: go east
+    loops, seen = [], set()
+    for start in list(nxt):
+        if start in seen:
+            continue
+        loop, a = [], start
+        while a not in seen:
+            seen.add(a)
+            loop.append(a)
+            a = nxt[a]
+        loops.append(np.array(loop))
+    return loops
+
+def node_flux(Phi, g, var, i, j):
+    """Flux of G = g + Phi through wall vertex (i, j): the sum of G over its variable neighbours."""
+    ny, nx = var.shape
+    q = 0.0
+    for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        ii, jj = i + di, j + dj
+        if 0 <= ii < nx and 0 <= jj < ny and var[jj, ii]:
+            q += g[jj, ii] + Phi[jj, ii]
+    return q
+
